@@ -100,7 +100,7 @@ jobs:
           TERM: xterm
         run: |
           rm -rf build/openssl build/td
-          ./build-openssl.sh openssl build/openssl
+          ./build-openssl.sh shared openssl build/openssl
           ./build-tdlib.sh td build/td build/openssl
           ./install.sh build build/td build/openssl
           test -f ../src/main/libs/arm64-v8a/libtdjni.so

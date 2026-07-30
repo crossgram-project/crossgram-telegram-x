@@ -9,7 +9,7 @@ describe("Android release contract", () => {
     expect(workflow).toContain("submodules: recursive");
     expect(workflow).toContain("crossgram-project/crossgram-tdlib");
     expect(workflow).toContain("Build and install direct-download TDLib");
-    expect(workflow).toContain("./build-openssl.sh openssl build/openssl");
+    expect(workflow).toContain("./build-openssl.sh shared openssl build/openssl");
     expect(workflow).toContain("./build-tdlib.sh td build/td build/openssl");
     expect(workflow).toContain("assembleUniversalRelease");
     expect(workflow).toContain("org.crossgram.telegramx");
