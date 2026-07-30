@@ -1,0 +1,71 @@
+name: Check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: yarn install --immutable
+      - run: yarn check
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: gradle -p tests/java test --no-daemon
+      - name: Clone current Telegram X and TDLib sources
+        run: |
+          git clone --depth 1 https://github.com/TGX-Android/Telegram-X.git _work/Telegram-X
+          git -C _work/Telegram-X submodule update --init --depth 1 tdlib
+          git -C _work/Telegram-X/tdlib submodule update --init --depth 1 source/td
+          git clone --depth 1 https://github.com/crossgram-project/crossgram-tdlib.git _work/crossgram-tdlib
+      - name: Verify semantic patch against real source
+        env:
+          CROSSGRAM_TELEGRAM_X_SOURCE: ${{ github.workspace }}/_work/Telegram-X
+        run: yarn e2e:source
+      - name: Verify shared native patch against Telegram X TDLib
+        run: |
+          corepack yarn --cwd _work/crossgram-tdlib install --immutable
+          corepack yarn --cwd _work/crossgram-tdlib patch:source --source "${{ github.workspace }}/_work/Telegram-X/tdlib/source/td"
+          test -f _work/Telegram-X/tdlib/source/td/td/telegram/CrossgramServerConfig.cpp
+          test -f _work/Telegram-X/tdlib/source/td/td/telegram/CrossgramDirectDownload.cpp
+          grep -F 'crossgram.getFileUrl' _work/Telegram-X/tdlib/source/td/td/generate/scheme/telegram_api.tl
+
+  windows-integration:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: yarn install --immutable
+      - run: yarn check
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: gradle -p tests/java test --no-daemon
+      - name: Clone and patch current Telegram X
+        shell: pwsh
+        run: |
+          git clone --depth 1 https://github.com/TGX-Android/Telegram-X.git _work/Telegram-X
+          git -C _work/Telegram-X submodule update --init --depth 1 tdlib
+          $env:CROSSGRAM_TELEGRAM_X_SOURCE = "$env:GITHUB_WORKSPACE/_work/Telegram-X"
+          yarn e2e:source
+      - name: Parse patched Android resources
+        shell: pwsh
+        run: |
+          $env:CROSSGRAM_TELEGRAM_X_SOURCE = "$env:GITHUB_WORKSPACE/_work/Telegram-X"
+          yarn patch:source --source $env:CROSSGRAM_TELEGRAM_X_SOURCE
+          [xml](Get-Content -Raw -Encoding UTF8 "$env:CROSSGRAM_TELEGRAM_X_SOURCE/app/src/main/res/values/ids.xml") | Out-Null
