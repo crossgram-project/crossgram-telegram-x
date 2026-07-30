@@ -92,7 +92,19 @@ jobs:
           build-vpx-impl.sh
           build-ffmpeg-impl.sh
 
+      - name: Restore direct-download TDLib cache
+        id: tdlib-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            upstream/tdlib/src/main/libs
+            upstream/tdlib/src/main/java
+            upstream/tdlib/openssl
+            upstream/tdlib/version.txt
+          key: telegram-x-tdlib-${{ runner.os }}-${{ env.TELEGRAM_X_REF }}-d3aeebd9918c-a48b04575e41
+
       - name: Build and install direct-download TDLib
+        if: steps.tdlib-cache.outputs.cache-hit != 'true'
         shell: bash
         working-directory: upstream/tdlib/source
         env:
@@ -103,10 +115,26 @@ jobs:
           ./build-openssl.sh shared openssl build/openssl
           ./build-tdlib.sh td build/td build/openssl
           ./install.sh build build/td build/openssl
+
+      - name: Verify installed direct-download TDLib
+        shell: bash
+        run: |
           test -f ../src/main/libs/arm64-v8a/libtdjni.so
           test -f ../src/main/libs/armeabi-v7a/libtdjni.so
           grep -aF 'crossgram.getFileUrl' ../src/main/libs/arm64-v8a/libtdjni.so
           grep -aF 'bridge-media:' ../src/main/libs/arm64-v8a/libtdjni.so
+        working-directory: upstream/tdlib/source
+
+      - name: Save direct-download TDLib cache
+        if: steps.tdlib-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            upstream/tdlib/src/main/libs
+            upstream/tdlib/src/main/java
+            upstream/tdlib/openssl
+            upstream/tdlib/version.txt
+          key: ${{ steps.tdlib-cache.outputs.cache-primary-key }}
 
       - name: Create test signing identity and app configuration
         shell: bash
@@ -148,7 +176,7 @@ jobs:
 
       - name: Build signed universal APK
         working-directory: upstream
-        run: ./gradlew assembleUniversalRelease --no-daemon --stacktrace
+        run: ./gradlew assembleLatestUniversalRelease --no-daemon --stacktrace
 
       - name: Verify and package APK
         shell: bash
