@@ -44,6 +44,7 @@ async function installFeatureFiles(root: string, changedFiles: string[]): Promis
 export async function patchTelegramX(root: string): Promise<PatchResult> {
   const changedFiles: string[] = [];
   await access(path.join(root, "app", "src", "main", "java", "org", "thunderdog", "challegram", "telegram", "Tdlib.java"));
+  await access(path.join(root, "tdlib", "source", "build-openssl.sh"));
   await access(path.join(root, "tdlib", "source", "build-tdlib.sh"));
   await installFeatureFiles(root, changedFiles);
 
@@ -190,6 +191,15 @@ export async function patchTelegramX(root: string): Promise<PatchResult> {
       "  <item type=\"id\" name=\"btn_crossgram_server\" />\n",
       "name=\"btn_crossgram_server\"",
       "ids.xml",
+    ));
+
+  await editFile(root, "tdlib/source/build-openssl.sh", changedFiles, (source) =>
+    replaceOnce(
+      source,
+      'source "$(pwd)/setup.sh" || exit 1',
+      'source "$(pwd)/setup.sh" --full || exit 1',
+      'source "$(pwd)/setup.sh" --full || exit 1',
+      "tdlib/source/build-openssl.sh",
     ));
 
   await editFile(root, "tdlib/source/build-tdlib.sh", changedFiles, (source) => {

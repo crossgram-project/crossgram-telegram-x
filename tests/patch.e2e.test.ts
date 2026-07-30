@@ -11,6 +11,7 @@ const fixtureFiles = [
   "app/src/main/java/org/thunderdog/challegram/telegram/Tdlib.java",
   "app/src/main/java/org/thunderdog/challegram/ui/IntroController.java",
   "app/src/main/res/values/ids.xml",
+  "tdlib/source/build-openssl.sh",
   "tdlib/source/build-tdlib.sh",
 ];
 
@@ -31,7 +32,7 @@ describe.skipIf(!sourceRoot)("current Telegram X source", () => {
 
   it("patches the real current source and is idempotent", async () => {
     const first = await patchTelegramX(fixtureRoot);
-    expect(first.changedFiles).toHaveLength(8);
+    expect(first.changedFiles).toHaveLength(9);
     expect((await patchTelegramX(fixtureRoot)).changedFiles).toEqual([]);
 
     const tdlib = await readFile(path.join(fixtureRoot, fixtureFiles[0]), "utf8");
@@ -44,10 +45,12 @@ describe.skipIf(!sourceRoot)("current Telegram X source", () => {
     expect(intro).toContain("serverButton.setId(R.id.btn_crossgram_server)");
     expect(intro).toContain("CrossgramServerDialog.show(this, getTdlib())");
 
-    const build = await readFile(path.join(fixtureRoot, fixtureFiles[3]), "utf8");
+    const opensslBuild = await readFile(path.join(fixtureRoot, fixtureFiles[3]), "utf8");
+    expect(opensslBuild).toContain('source "$(pwd)/setup.sh" --full || exit 1');
+
+    const build = await readFile(path.join(fixtureRoot, fixtureFiles[4]), "utf8");
     expect(build).toContain("apply_crossgram_tdlib \"$TDLIB_SOURCE_DIR\"");
     expect(build.indexOf("apply_crossgram_tdlib \"$TDLIB_SOURCE_DIR\""))
       .toBeLessThan(build.indexOf("pushd \"$TDLIB_SOURCE_DIR/example/android\""));
   });
 });
-
