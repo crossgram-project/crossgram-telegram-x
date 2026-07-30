@@ -22,6 +22,8 @@ concurrency:
 
 env:
   TELEGRAM_X_REF: e3610520763a13da24e8f1f369f7c904478ac2cb
+  CROSSGRAM_DEFAULT_API_ID: '24862414'
+  CROSSGRAM_DEFAULT_API_HASH: '1745670d4621f50d831db069ecc40285'
 
 jobs:
   android-universal:
@@ -142,8 +144,15 @@ jobs:
           TELEGRAM_API_ID: ${{ secrets.CROSSGRAM_TELEGRAM_API_ID }}
           TELEGRAM_API_HASH: ${{ secrets.CROSSGRAM_TELEGRAM_API_HASH }}
         run: |
-          api_id="${TELEGRAM_API_ID:-1}"
-          api_hash="${TELEGRAM_API_HASH:-00000000000000000000000000000000}"
+          if [ -z "$TELEGRAM_API_ID" ] && [ -z "$TELEGRAM_API_HASH" ]; then
+            api_id="$CROSSGRAM_DEFAULT_API_ID"
+            api_hash="$CROSSGRAM_DEFAULT_API_HASH"
+          else
+            : "${TELEGRAM_API_ID:?set both Crossgram Telegram API secrets}"
+            : "${TELEGRAM_API_HASH:?set both Crossgram Telegram API secrets}"
+            api_id="$TELEGRAM_API_ID"
+            api_hash="$TELEGRAM_API_HASH"
+          fi
           keytool -genkeypair -noprompt \
             -keystore "$RUNNER_TEMP/crossgram-telegram-x.jks" \
             -storepass crossgram -keypass crossgram -alias crossgram \
@@ -169,10 +178,6 @@ jobs:
             "telegram.api_hash=$api_hash" \
             'youtube.api_key=' \
             > upstream/local.properties
-          if [ "$api_id" = 1 ]; then
-            echo '> [!WARNING]' >> "$GITHUB_STEP_SUMMARY"
-            echo '> This APK uses a fallback API identity for Crossgram-compatible custom servers.' >> "$GITHUB_STEP_SUMMARY"
-          fi
 
       - name: Build signed universal APK
         working-directory: upstream
@@ -213,7 +218,7 @@ jobs:
 
             Includes per-account Crossgram server switching and the shared crossgram-tdlib direct `bridge-media:` download transport with validated HTTP Range responses and relay fallback.
 
-            The APK is signed with a project-specific test key. When repository Telegram API secrets are absent, it is intended for Crossgram-compatible custom servers; official Telegram login requires a maintainer API ID and hash.
+            The APK is signed with a project-specific test key and uses the Crossgram project Telegram API identity by default. Repository secrets can override both API fields together.
           files: |
             release/crossgram-telegram-x-universal.apk
             release/SHA256SUMS.txt

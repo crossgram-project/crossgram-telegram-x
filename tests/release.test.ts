@@ -16,6 +16,12 @@ describe("Android release contract", () => {
     expect(workflow).toContain("./build-tdlib.sh td build/td build/openssl");
     expect(workflow).toContain("assembleLatestUniversalRelease");
     expect(workflow).toContain("org.crossgram.telegramx");
+    expect(workflow).toContain("CROSSGRAM_DEFAULT_API_ID: '24862414'");
+    expect(workflow).toContain(
+      "CROSSGRAM_DEFAULT_API_HASH: '1745670d4621f50d831db069ecc40285'",
+    );
+    expect(workflow).not.toContain("TELEGRAM_API_ID:-1");
+    expect(workflow).not.toContain("00000000000000000000000000000000");
     expect(workflow).toContain("crossgram.getFileUrl");
     expect(workflow).toContain("bridge-media:");
     expect(workflow).toContain("softprops/action-gh-release");
