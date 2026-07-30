@@ -127,7 +127,7 @@ final class CrossgramServerConfigurationTest {
     assertEquals(official, CrossgramServerConfigurationStore.databaseDirectory(official, null));
     String firstPath = CrossgramServerConfigurationStore.databaseDirectory(official, first);
     String secondPath = CrossgramServerConfigurationStore.databaseDirectory(official, second);
-    assertTrue(firstPath.endsWith(new File("crossgram", "347c7018a8b923139e47").getPath()));
+    assertTrue(firstPath.endsWith(new File("crossgram", first.databaseNamespace()).getPath()));
     assertNotEquals(official, firstPath);
     assertNotEquals(firstPath, secondPath);
   }

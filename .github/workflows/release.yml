@@ -62,6 +62,10 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          # Telegram X pins a newer upstream wrapper JAR than the action's
+          # checksum catalog. The repository itself is pinned by commit above.
+          validate-wrappers: false
 
       - name: Install native build prerequisites
         run: |
