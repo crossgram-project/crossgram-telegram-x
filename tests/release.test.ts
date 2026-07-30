@@ -4,7 +4,10 @@ import { describe, expect, it } from "vitest";
 
 describe("Android release contract", () => {
   it("builds and verifies a signed APK with patched native TDLib", async () => {
-    const workflow = await readFile(path.resolve(".github/workflows/release.yml"), "utf8");
+    const [workflow, readme] = await Promise.all([
+      readFile(path.resolve(".github/workflows/release.yml"), "utf8"),
+      readFile(path.resolve("README.md"), "utf8"),
+    ]);
     expect(workflow).toContain("TGX-Android/Telegram-X");
     expect(workflow).toContain("submodules: recursive");
     expect(workflow).toContain("crossgram-project/crossgram-tdlib");
@@ -26,5 +29,7 @@ describe("Android release contract", () => {
     expect(workflow).toContain("bridge-media:");
     expect(workflow).toContain("softprops/action-gh-release");
     expect(workflow).toContain("SHA256SUMS.txt");
+    expect(readme).toContain("use the Crossgram Telegram API identity by default");
+    expect(readme).toContain("a partial override fails the build");
   });
 });

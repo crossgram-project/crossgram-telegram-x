@@ -83,6 +83,10 @@ signed universal APK with the independent package ID `org.crossgram.telegramx`.
 It verifies `crossgram.getFileUrl` and `bridge-media:` in the packaged
 `libtdjni.so` before publishing the APK and its SHA-256 checksum.
 
+Release APKs use the Crossgram Telegram API identity by default. Maintainers
+may override it by setting both `CROSSGRAM_TELEGRAM_API_ID` and
+`CROSSGRAM_TELEGRAM_API_HASH`; a partial override fails the build.
+
 ## Verification
 
 ```bash
