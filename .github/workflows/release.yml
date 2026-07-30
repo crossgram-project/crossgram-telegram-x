@@ -99,9 +99,10 @@ jobs:
           CROSSGRAM_TDLIB_PATCHER: ${{ github.workspace }}/crossgram-tdlib
           TERM: xterm
         run: |
-          ./build-tdlib.sh td build/td openssl
-          mkdir -p build
-          ./install.sh build build/td openssl
+          rm -rf build/openssl build/td
+          ./build-openssl.sh openssl build/openssl
+          ./build-tdlib.sh td build/td build/openssl
+          ./install.sh build build/td build/openssl
           test -f ../src/main/libs/arm64-v8a/libtdjni.so
           test -f ../src/main/libs/armeabi-v7a/libtdjni.so
           grep -aF 'crossgram.getFileUrl' ../src/main/libs/arm64-v8a/libtdjni.so
