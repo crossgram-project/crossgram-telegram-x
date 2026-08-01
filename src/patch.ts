@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { readUtf8, writeUtf8IfChanged } from "./core/files.js";
+import { patchTdlibStartup } from "./core/startup.js";
 import { insertAfterOnce, insertBeforeOnce, replaceOnce } from "./core/text-edit.js";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -63,39 +64,7 @@ export async function patchTelegramX(root: string): Promise<PatchResult> {
       "private CrossgramServerConfiguration crossgramServerConfiguration;",
       "Tdlib.java",
     );
-    source = replaceOnce(
-      source,
-      `      client.send(tdlib.parameters, result -> {
-        long elapsed = SystemClock.uptimeMillis() - time;
-        TDLib.Tag.td_init("SetTdlibParameters response in %dms, accountId:%d, ok:%b", elapsed, tdlib.accountId, result.getConstructor() == TdApi.Ok.CONSTRUCTOR);
-        if (result.getConstructor() == TdApi.Error.CONSTRUCTOR) {
-          Tracer.onTdlibFatalError(tdlib, TdApi.SetTdlibParameters.class, (TdApi.Error) result, stackTrace);
-        }
-        openTimeoutSignal.cancel();
-        tdlib.setIsOptimizing(false);
-      });`,
-      `      TdApi.OptionValue crossgramOptionValue = tdlib.crossgramServerConfiguration == null
-        ? new TdApi.OptionValueEmpty()
-        : new TdApi.OptionValueString(tdlib.crossgramServerConfiguration.serialize());
-      client.send(new TdApi.SetOption(CrossgramServerConfiguration.TDLIB_OPTION_NAME, crossgramOptionValue), optionResult -> {
-        if (optionResult.getConstructor() == TdApi.Error.CONSTRUCTOR) {
-          openTimeoutSignal.cancel();
-          Tracer.onTdlibFatalError(tdlib, TdApi.SetOption.class, (TdApi.Error) optionResult, stackTrace);
-          return;
-        }
-        client.send(tdlib.parameters, result -> {
-          long elapsed = SystemClock.uptimeMillis() - time;
-          TDLib.Tag.td_init("SetTdlibParameters response in %dms, accountId:%d, ok:%b", elapsed, tdlib.accountId, result.getConstructor() == TdApi.Ok.CONSTRUCTOR);
-          if (result.getConstructor() == TdApi.Error.CONSTRUCTOR) {
-            Tracer.onTdlibFatalError(tdlib, TdApi.SetTdlibParameters.class, (TdApi.Error) result, stackTrace);
-          }
-          openTimeoutSignal.cancel();
-          tdlib.setIsOptimizing(false);
-        });
-      });`,
-      "CrossgramServerConfiguration.TDLIB_OPTION_NAME",
-      "Tdlib.java",
-    );
+    source = patchTdlibStartup(source);
     source = replaceOnce(
       source,
       `    parameters.useTestDc = isDebugInstance();

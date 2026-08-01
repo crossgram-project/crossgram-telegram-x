@@ -36,8 +36,13 @@ describe.skipIf(!sourceRoot)("current Telegram X source", () => {
     expect((await patchTelegramX(fixtureRoot)).changedFiles).toEqual([]);
 
     const tdlib = await readFile(path.join(fixtureRoot, fixtureFiles[0]), "utf8");
-    expect(tdlib.indexOf("CrossgramServerConfiguration.TDLIB_OPTION_NAME"))
-      .toBeLessThan(tdlib.indexOf("client.send(tdlib.parameters"));
+    const option = tdlib.indexOf("CrossgramServerConfiguration.TDLIB_OPTION_NAME");
+    const parameters = tdlib.indexOf("client.send(tdlib.parameters", option);
+    expect(option).toBeGreaterThan(-1);
+    expect(parameters).toBeGreaterThan(option);
+    expect(tdlib.slice(option, parameters)).toContain("ignored -> { }");
+    expect(tdlib.slice(option, parameters)).not.toContain("optionResult ->");
+    expect(tdlib).toContain("deadlocks startup on the Optimizing Database screen");
     expect(tdlib).toContain("CrossgramServerConfigurationStore.databaseDirectory(");
     expect(tdlib).toContain("restartForCrossgramServerChange");
 
