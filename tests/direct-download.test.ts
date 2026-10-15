@@ -7,7 +7,7 @@ describe("shared direct download integration", () => {
     const readme = await readFile(path.resolve("README.md"), "utf8");
     expect(readme).toContain("bridge-media:");
     expect(readme).toContain("crossgram.getFileUrl");
-    expect(readme).toContain("HTTP byte ranges");
+    expect(readme).toContain("Range");
     expect(readme).toContain("upload.getFile");
   });
 

@@ -1,30 +1,15 @@
-# Crossgram Telegram X patcher
+# Crossgram Telegram X Patcher
 
-`crossgram-telegram-x` semantically adds per-account Crossgram server selection
-and direct `bridge-media:` downloads to
-[Telegram X](https://github.com/TGX-Android/Telegram-X). The native protocol
-implementation is shared with Unigram and Mithka through
-[crossgram-tdlib](https://github.com/crossgram-project/crossgram-tdlib).
+向 [Telegram X](https://github.com/TGX-Android/Telegram-X) 注入按账号槽位隔离的 Crossgram 服务器切换与 `bridge-media:` 直连下载能力，底层原生协议通过 [crossgram-tdlib](https://github.com/crossgram-project/crossgram-tdlib) 实现。
 
-## Behavior
+## 行为特性
 
-- A visible **Server** button on the welcome page opens a multiline JSON editor.
-- **Apply** validates and persists a custom server for the current Telegram X
-  account slot; **Official Telegram** clears only that slot's selection.
-- Missing DC IDs 1–5 inherit the top-level host and port.
-- The Java normalizer creates the same deterministic ID and database namespace
-  as crossgram-tdlib and the other clients.
-- Official Telegram, different custom servers, and different account slots do
-  not reuse a TDLib database or files directory.
-- Telegram X sends `x_crossgram_server_configuration` and waits for `ok` before
-  `setTdlibParameters`. Rejection fails closed.
-- Changing the selection closes and recreates the current TDLib client.
-- With a custom server selected, documents and photos whose file reference is
-  `bridge-media:<id>` are resolved through `crossgram.getFileUrl` and fetched
-  with validated HTTP byte ranges. Resolver, metadata, HTTP, or range failures
-  retry the same part through relay `upload.getFile`.
+- 欢迎页提供 **Server** 按钮，支持按当前账号槽位保存自定义服务器 JSON 或恢复 **Official Telegram**。
+- 官方服务器、不同自定义服务器与不同账号槽位各自使用独立的 TDLib 数据库与文件目录。
+- 在 `setTdlibParameters` 前发送 `x_crossgram_server_configuration`；切换服务器时自动关闭并重建当前 TDLib 客户端。
+- 对 `bridge-media:<id>` 文档与图片先通过 `crossgram.getFileUrl` 解析直链并以 HTTP `Range` 下载，失败时自动回退至 `upload.getFile`。
 
-## Server JSON
+## 服务器配置 JSON
 
 ```json
 {
@@ -34,71 +19,38 @@ implementation is shared with Unigram and Mithka through
   "port": 4430,
   "rsa_key": "-----BEGIN RSA PUBLIC KEY-----\n...\n-----END RSA PUBLIC KEY-----",
   "dcs": [
-    { "id": 2, "ip": "192.168.1.102", "port": 4430 }
+    { "id": 1, "ip": "192.168.1.100", "port": 4430 }
   ]
 }
 ```
 
-`name`, `host`, `port`, and `rsa_key` are required. Hosts must be numeric IPv4
-or IPv6 addresses, ports must be 1–65535, DC IDs must be unique, and the key
-must use the PKCS#1 `BEGIN RSA PUBLIC KEY` PEM envelope. An explicit `id` is
-optional; `enable_special_config` defaults to `true`.
+`name`、`host`（IPv4/IPv6 字面量）、`port`（1–65535）与 `rsa_key`（PKCS#1 `BEGIN RSA PUBLIC KEY` PEM）必填；未列出的 DC 1–5 自动继承顶层 `host` 与 `port`。
 
-## Patch Telegram X
+## 打补丁与构建
 
-Initialize Telegram X's prebuilt TDLib submodule first:
+1. 初始化 Telegram X 的 `tdlib` 子模块并应用应用层补丁：
+   ```bash
+   git -C /src/Telegram-X submodule update --init --depth 1 tdlib
+   corepack enable
+   yarn install --immutable
+   yarn patch:source --source /src/Telegram-X
+   ```
+2. 初始化 `tdlib/source/td` 子模块并编译注入了 `crossgram-tdlib` 的原生库：
+   ```bash
+   git -C /src/Telegram-X/tdlib submodule update --init --depth 1 source/td
+   export CROSSGRAM_TDLIB_PATCHER=/src/crossgram-tdlib
+   cd /src/Telegram-X/tdlib/source
+   ./build-tdlib.sh
+   ```
 
-```bash
-git -C /src/Telegram-X submodule update --init --depth 1 tdlib
-corepack enable
-yarn install --immutable
-yarn patch:source --source /src/Telegram-X
-```
+## 发布与凭据
 
-Patch application is idempotent and fails when a required semantic anchor is
-missing or ambiguous.
+发布 APK 默认使用 Crossgram 项目的 Telegram API 凭据；可通过同时设置 `CROSSGRAM_TELEGRAM_API_ID` 与 `CROSSGRAM_TELEGRAM_API_HASH` 覆盖（仅设置其中一项会使构建失败）。
 
-## Build native TDLib
-
-Telegram X builds TDLib from `tdlib/source/td`. Initialize that nested submodule
-and point the existing build script at a crossgram-tdlib checkout:
-
-```bash
-git -C /src/Telegram-X/tdlib submodule update --init --depth 1 source/td
-export CROSSGRAM_TDLIB_PATCHER=/src/crossgram-tdlib
-cd /src/Telegram-X/tdlib/source
-./build-tdlib.sh
-```
-
-The patched build script applies crossgram-tdlib before TDLib source generation
-and CMake configuration. It skips an already patched source tree and refuses to
-build silently without the shared patcher. This supplies both server switching
-and direct media downloads; there is no separate client-side HTTP patch.
-
-## Releases
-
-The release workflow pins a real Telegram X upstream revision, initializes all
-native submodules, rebuilds TDLib after applying crossgram-tdlib, and produces a
-signed universal APK with the independent package ID `org.crossgram.telegramx`.
-It verifies `crossgram.getFileUrl` and `bridge-media:` in the packaged
-`libtdjni.so` before publishing the APK and its SHA-256 checksum.
-
-Release APKs use the Crossgram Telegram API identity by default. Maintainers
-may override it by setting both `CROSSGRAM_TELEGRAM_API_ID` and
-`CROSSGRAM_TELEGRAM_API_HASH`; a partial override fails the build.
-
-## Verification
+## 测试与验证
 
 ```bash
 yarn check
 CROSSGRAM_TELEGRAM_X_SOURCE=/src/Telegram-X yarn e2e:source
 gradle -p tests/java test
 ```
-
-The suite covers semantic edits, idempotency, the shared hash vector, malformed
-configuration rejection, DC completion, per-account persistence, official and
-custom database isolation, and a real-current-source E2E. CI also applies the
-current crossgram-tdlib patch to Telegram X's pinned TDLib source and verifies
-that the native direct-download implementation and internal resolver RPC are
-present.
-

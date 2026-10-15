@@ -29,7 +29,7 @@ describe("Android release contract", () => {
     expect(workflow).toContain("bridge-media:");
     expect(workflow).toContain("softprops/action-gh-release");
     expect(workflow).toContain("SHA256SUMS.txt");
-    expect(readme).toContain("use the Crossgram Telegram API identity by default");
-    expect(readme).toContain("a partial override fails the build");
+    expect(readme).toContain("CROSSGRAM_TELEGRAM_API_ID");
+    expect(readme).toContain("CROSSGRAM_TELEGRAM_API_HASH");
   });
 });
